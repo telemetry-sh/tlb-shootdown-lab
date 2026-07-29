@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">TLB shootdown lab</title>
+  <rect width="64" height="64" rx="8" fill="#0a0b0c"/>
+  <g fill="none" stroke="#d9ff43" stroke-width="3">
+    <path d="M15 15h34v34H15z"/>
+    <path d="M23 23h18v18H23z"/>
+    <path d="M7 22h8M7 32h8M7 42h8M49 22h8M49 32h8M49 42h8"/>
+  </g>
+  <path d="M28 27h9l-5 6h5l-10 7 4-7h-4z" fill="#ff5f56"/>
+</svg>

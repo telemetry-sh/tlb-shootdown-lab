@@ -1,0 +1,5 @@
+# Keep GitHub's language bar focused on the native model.
+native/runner.c linguist-vendored
+src/** linguist-vendored
+public/** linguist-vendored
+tests/** linguist-vendored

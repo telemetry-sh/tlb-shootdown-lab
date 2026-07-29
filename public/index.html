@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="An executable Assembly lab for TLB shootdowns, remote CPU interrupts, and refill latency.">
+    <title>TLB Shootdown Lab · telemetry.sh</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" type="module"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="https://telemetry.sh">
+        <span>telemetry.sh</span>
+        <small>/ systems lab 0x58</small>
+      </a>
+      <nav>
+        <span id="arch-chip">native assembly</span>
+        <a href="https://github.com/telemetry-sh/tlb-shootdown-lab">source ↗</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow">MEMORY MAPPING / CROSS-CPU INVALIDATION</div>
+          <h1>Your requests succeed.<br><em>Your CPUs keep interrupting each other.</em></h1>
+          <p>
+            Page-table changes invalidate cached address translations. On a busy
+            multicore host, precise cleanup can become a remote-interrupt storm;
+            broad cleanup can move the cost into invisible TLB refills.
+          </p>
+        </div>
+        <div class="hero-terminal" aria-label="Kernel trace sample">
+          <div class="terminal-bar"><span></span><span></span><span></span><b>trace_pipe</b></div>
+          <pre><i>cpu/07</i>  mm:tlb_flush reason=<b>remote</b>
+<i>cpu/18</i>  irq:ipi_entry vector=<b>CALL_FUNCTION</b>
+<i>cpu/18</i>  dtlb_walk duration=<b>↑ 4.8ms</b>
+<i>app</i>     http.status_code=<strong>200</strong>
+<mark>         ^ the dashboard stays green</mark></pre>
+        </div>
+      </section>
+
+      <section class="workbench">
+        <aside class="controls">
+          <div class="section-label"><span>01</span> workload</div>
+          <div class="strategy-picker" id="strategy-picker"></div>
+
+          <div class="sliders">
+            <label>
+              <span>logical CPUs <output data-for="cores">32</output></span>
+              <input type="range" name="cores" min="2" max="128" step="2" value="32">
+            </label>
+            <label>
+              <span>mapping changes / sec <output data-for="mapping_changes_per_second">5,000</output></span>
+              <input type="range" name="mapping_changes_per_second" min="100" max="20000" step="100" value="5000">
+            </label>
+            <label>
+              <span>pages / change <output data-for="pages_per_change">8</output></span>
+              <input type="range" name="pages_per_change" min="1" max="128" step="1" value="8">
+            </label>
+            <label>
+              <span>request rate <output data-for="requests_per_second">200k/s</output></span>
+              <input type="range" name="requests_per_second" min="10000" max="500000" step="5000" value="200000">
+            </label>
+            <label>
+              <span>base latency <output data-for="base_request_latency_us">120 µs</output></span>
+              <input type="range" name="base_request_latency_us" min="20" max="1000" step="10" value="120">
+            </label>
+            <label class="conditional" data-strategy="batched_range">
+              <span>batch window <output data-for="batch_window_ms">20 ms</output></span>
+              <input type="range" name="batch_window_ms" min="1" max="250" step="1" value="20">
+            </label>
+          </div>
+          <button id="reset" type="button">reset baseline</button>
+        </aside>
+
+        <div class="results">
+          <div class="section-label"><span>02</span> correlated evidence</div>
+          <article class="finding">
+            <div>
+              <span id="finding-status">shootdown storm</span>
+              <h2 id="finding-headline">— remote interrupts per second</h2>
+            </div>
+            <p id="finding-detail">Executing the native model…</p>
+          </article>
+
+          <div class="metrics">
+            <article>
+              <span>request success</span>
+              <strong id="metric-success">100%</strong>
+              <small class="good">looks healthy</small>
+            </article>
+            <article>
+              <span>remote IPIs / sec</span>
+              <strong id="metric-ipis">—</strong>
+              <small>cross-CPU fanout</small>
+            </article>
+            <article>
+              <span>shootdown CPU</span>
+              <strong id="metric-cpu">—</strong>
+              <small>aggregate stall</small>
+            </article>
+            <article>
+              <span>request p99</span>
+              <strong id="metric-p99">—</strong>
+              <small>correlated tail</small>
+            </article>
+          </div>
+
+          <article class="chart-panel">
+            <header>
+              <div>
+                <span class="caption">APP SIGNAL VS. MACHINE SIGNAL</span>
+                <h2>Green success rate, red latency floor</h2>
+              </div>
+              <div class="legend"><span class="lime">success</span><span class="red">latency</span></div>
+            </header>
+            <svg id="timeline" viewBox="0 0 900 300" role="img" aria-labelledby="chart-title chart-desc">
+              <title id="chart-title">Request success and latency during TLB shootdowns</title>
+              <desc id="chart-desc">Request success remains one hundred percent while request latency spikes during invalidation work.</desc>
+            </svg>
+          </article>
+        </div>
+      </section>
+
+      <section class="compare-section">
+        <header class="compare-heading">
+          <div class="section-label"><span>03</span> choose where to pay</div>
+          <h2>Interrupts, refills, staleness, or memory.</h2>
+          <p>No invalidation policy removes the cost. Telemetry tells you which budget you are actually spending.</p>
+        </header>
+        <div id="comparison" class="comparison"></div>
+      </section>
+
+      <section class="evidence">
+        <article class="assembly-proof">
+          <div class="section-label"><span>04</span> executable proof</div>
+          <h2>The model runs in native Assembly.</h2>
+          <dl>
+            <div><dt>architecture</dt><dd id="proof-arch">—</dd></div>
+            <div><dt>source</dt><dd id="proof-source">—</dd></div>
+            <div><dt>binary</dt><dd id="proof-size">—</dd></div>
+            <div><dt>digest</dt><dd id="proof-digest">—</dd></div>
+          </dl>
+        </article>
+        <article class="telemetry-view">
+          <span class="caption">TELEMETRY.SH CORRELATION</span>
+          <h2>Join the mapping mutation to the remote cost.</h2>
+          <div class="join-flow">
+            <span>mapping change</span><b>→</b>
+            <span>TLB flush</span><b>→</b>
+            <span>remote IPI</span><b>→</b>
+            <span>request tail</span>
+          </div>
+          <p>
+            Correlate <code>address_space_id</code>, <code>cpu_id</code>, and
+            <code>host_id</code>. Success rate alone cannot explain time spent
+            outside the application’s own spans.
+          </p>
+        </article>
+      </section>
+
+      <section class="lesson">
+        <p><span>THE LESSON</span> CPU time can disappear between spans. <strong>Observe the kernel work your application causes.</strong></p>
+      </section>
+    </main>
+
+    <footer>
+      <span>tlb-shootdown-lab</span>
+      <span>native model · zero runtime dependencies · <a href="https://telemetry.sh">telemetry.sh</a></span>
+    </footer>
+    <div id="error" role="alert" hidden></div>
+  </body>
+</html>
